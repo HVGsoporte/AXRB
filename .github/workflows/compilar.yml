@@ -32,6 +32,12 @@ jobs:
             New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
             New-Item -ItemType Junction -Path $target -Target $env:ANDROID_HOME | Out-Null
           }
+      - name: Usar el NDK 29
+        shell: pwsh
+        run: |
+          $ndk = Join-Path $env:ANDROID_HOME 'ndk/29.0.14206865'
+          if (!(Test-Path -LiteralPath $ndk)) { throw "No se encuentra $ndk" }
+          "ANDROID_NDK_HOME=$ndk" >> $env:GITHUB_ENV
       - name: Corregir direct_deps.ps1
         shell: pwsh
         run: |
