@@ -32,6 +32,13 @@ jobs:
             New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
             New-Item -ItemType Junction -Path $target -Target $env:ANDROID_HOME | Out-Null
           }
+      - name: Corregir direct_deps.ps1
+        shell: pwsh
+        run: |
+          $file = 'scripts/build/direct_deps.ps1'
+          $lines = (Get-Content $file) -replace '^(\s*)(& git .*--reverse --check.*)$', '$1$$ErrorActionPreference = ''Continue''; $2; $$ErrorActionPreference = ''Stop'''
+          Set-Content $file $lines
+          Select-String -Path $file -Pattern 'reverse --check'
       - name: Build setup
         shell: powershell
         run: ./scripts/build/build-launcher.ps1 -Setup -KeepUnpacked
