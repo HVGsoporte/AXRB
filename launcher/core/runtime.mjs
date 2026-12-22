@@ -100,6 +100,14 @@ function parseInstalledIdentity(output, packageName) {
   const name = /^\s*versionName=(.*)$/.exec(block.find(line => /^\s*versionName=/.test(line)) ?? '')?.[1];
   return { package: packageName, version: name === 'null' ? '' : name ?? '', versionCode: code };
 }
+// Extra host environment for a game's display overrides; empty when defaults.
+export function displayEnvironment({ scale, fps } = {}) {
+  const env = {};
+  if (Number.isInteger(scale) && scale >= 50 && scale <= 200 && scale !== 100) env.AXRB_RENDER_SCALE = String(scale);
+  if (Number.isInteger(fps) && fps >= 40 && fps <= 144) env.AXRB_TARGET_HZ = String(fps);
+  return Object.keys(env).length ? { env: { ...process.env, ...env } } : {};
+}
+
 export class Runtime {
   constructor(root, settings, onOutput = () => {}, { emulatorEnabled = true } = {}) { Object.defineProperty(this, 'emulatorEnabled', { value: emulatorEnabled }); this.root = root; this.settings = settings; this.onOutput = onOutput; this.child = null; }
   adb(args, options) { requireEmulator(this.emulatorEnabled); return run(path.join(this.settings.sdk, 'platform-tools/adb.exe'), ['-s', `emulator-${this.settings.port}`, ...args], options); }
@@ -346,7 +354,8 @@ export class Runtime {
       ? spawn(bridge.executable, [path.join(bridge.root, bridge.library), bridge.entry], {
         windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], cwd: path.dirname(bridge.executable),
         env: bridgeEnvironment(process.env, bridge, this.bridgeStopEvent) })
-      : spawn('powershell.exe', args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      : spawn('powershell.exe', args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+        ...displayEnvironment(this.settings.gameDisplay?.[game.package]) });
     this.child = child; this.game = game.id; this.direct = Boolean(direct);
     let tail = '';
     child.stdout.setEncoding('utf8'); child.stderr.setEncoding('utf8');

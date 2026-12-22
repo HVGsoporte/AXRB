@@ -24,6 +24,7 @@ export function GameDetails({ game, state, local, onClose, run, pending, setPage
   const directOnly = Boolean(state.setup?.directOnly || state.build?.emulatorEnabled === false);
   const installed = game.installed && !directOnly;
   const operate = fn => run(`game-${game.id}`, fn);
+  const display = state.settings?.gameDisplay?.[game.package] || {};
   const download = () => operate(async () => { await call('download', game.id, build || undefined); onClose(); setPage('downloads'); });
   const install = () => operate(async () => { await call('install', game.id); notify('Installed'); });
   const patch = selected => operate(async () => {
@@ -123,6 +124,16 @@ export function GameDetails({ game, state, local, onClose, run, pending, setPage
           </div>)}
         </section>}
         {extra?.kind === 'builds' && <div className="flex items-center gap-2 border-t pt-4">{extra.items.length ? <><Select value={build} onValueChange={setBuild}><SelectTrigger className="min-w-0 flex-1" aria-label="Quest build"><SelectValue /></SelectTrigger><SelectContent>{extra.items.map(b => <SelectItem key={b.id} value={b.id}>{b.version || b.code}</SelectItem>)}</SelectContent></Select><Button disabled={busy || Boolean(activeJob)} onClick={download}>Download</Button></> : <span className="text-muted-foreground">No builds available</span>}</div>}
+        {(installed || game.apk) && !choosingPatches && <div data-game-display className="flex flex-wrap gap-4 border-t pt-4 text-xs">
+          {[['scale', 'Resolution', 100, [50, 70, 80, 90, 100, 110, 120, 130, 150, 200], v => `${v}%`],
+            ['fps', 'Frame rate', 0, [0, 45, 60, 72, 80, 90, 120, 144], v => v ? `${v} Hz` : 'Headset default']].map(([key, label, fallback, options, text]) =>
+            <label key={key} className="flex items-center gap-2">{label}
+              <select className="rounded-md border bg-background p-1" disabled={busy || running} value={display[key] ?? fallback}
+                onChange={e => operate(() => call('gameDisplay', game.package, { ...display, [key]: Number(e.target.value) }))}>
+                {options.map(v => <option key={v} value={v}>{text(v)}</option>)}
+              </select>
+            </label>)}
+        </div>}
         {extra?.kind === 'permissions' && <div className="border-t pt-4">
           {extra.prompt && <p role="alert" className="mb-3 rounded-md bg-secondary p-3 text-xs">This Android device has a pending permission dialog, which may belong to another app. Relaunch the requesting app after changing its permissions.</p>}
           {extra.items.length ? <>

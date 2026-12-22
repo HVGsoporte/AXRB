@@ -86,6 +86,13 @@ axrb::protocol::PoseFrame OpenXrSession::make_frame(uint64_t sequence)
                 return hz > 0 ? static_cast<uint32_t>(1000000000 / hz) : 0u;
             }();
             if (testPeriod) frame.display_period_ns = testPeriod;
+            // Per-game frame rate reported to (and paced by) the guest.
+            static const uint32_t targetPeriod = [] {
+                const char* value = std::getenv("AXRB_TARGET_HZ");
+                const int hz = value ? std::atoi(value) : 0;
+                return hz >= 40 && hz <= 144 ? static_cast<uint32_t>(1000000000 / hz) : 0u;
+            }();
+            if (targetPeriod) frame.display_period_ns = targetPeriod;
 
             XrFrameBeginInfo beginInfo{XR_TYPE_FRAME_BEGIN_INFO};
             {

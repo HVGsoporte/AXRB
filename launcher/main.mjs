@@ -770,6 +770,14 @@ handler('fpsHud', async enabled => {
   state.data.settings.fpsHud = enabled;
   await persist();
 });
+handler('gameDisplay', async (name, values) => {
+  if (typeof name !== 'string' || !/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(name)) throw new Error('Invalid package.');
+  const scale = Number(values?.scale) || 100, fps = Number(values?.fps) || 0;
+  if (!Number.isInteger(scale) || scale < 50 || scale > 200 || !Number.isInteger(fps) || (fps && (fps < 40 || fps > 144))) throw new Error('Invalid display settings.');
+  state.data.settings.gameDisplay = { ...state.data.settings.gameDisplay, [name]: { scale, fps } };
+  runtime.settings.gameDisplay = state.data.settings.gameDisplay;
+  await persist();
+});
 handler('settings', async values => {
   const allowed = ['sdk', 'avd', 'port', 'memoryMB', 'cpuCores', 'textureMode', 'downloadDir', 'ovrportCli', 'diagnosticsEndpoint', 'precomposeProjectionLayers', 'directTranslator'];
   if (!values || typeof values !== 'object') throw new Error('Invalid settings.');

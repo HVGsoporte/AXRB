@@ -181,7 +181,25 @@ XrResult XRAPI_CALL xrWaitFrame_impl(
         __system_property_get("debug.axrb.frame_sync", value);
         return std::strcmp(value, "0") != 0;
     }();
-    if (frameSync) {
+    // Pose sync follows the headset rate. When the reported period is clearly
+    // longer than the measured pose interval (a chosen frame rate), use the
+    // timer pacing below instead.
+    bool slowerThanHost = false;
+    {
+        static uint64_t seenSequence = 0;
+        static XrTime seenTime = 0, interval = 0;
+        const auto latest = pose_client().latest_pose_frame();
+        const XrTime stamp = static_cast<XrTime>(latest.monotonic_time_ns);
+        if (latest.sequence > seenSequence && stamp > seenTime) {
+            const XrTime sample = (stamp - seenTime) / static_cast<XrTime>(latest.sequence - seenSequence);
+            if (seenTime && sample < 100'000'000) interval = interval ? (interval * 7 + sample) / 8 : sample;
+            seenSequence = latest.sequence;
+            seenTime = stamp;
+        }
+        const XrTime wanted = axrb::protocol::display_period_or_default(latest);
+        slowerThanHost = interval && wanted > interval * 23 / 20;
+    }
+    if (frameSync && !slowerThanHost) {
         static uint64_t lastSequence = UINT64_MAX;
         static XrTime lastNewPose = 0;
         if (!g_nextFrameStart) { lastSequence = UINT64_MAX; lastNewPose = 0; }

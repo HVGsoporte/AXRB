@@ -160,6 +160,20 @@ bool OpenXrSession::create_projection_swapchain()
             projectionWidth_ = (std::max)(projectionWidth_, width);
             projectionHeight_ = (std::max)(projectionHeight_, height);
         }
+        // Per-game render scale (percent per side), limited by the runtime maximum.
+        if (const char* value = std::getenv("AXRB_RENDER_SCALE")) {
+            const int percent = std::atoi(value);
+            if (percent >= 50 && percent <= 200) {
+                double factor = percent / 100.0;
+                for (const auto& view : configViews) {
+                    factor = (std::min)(factor, static_cast<double>(view.maxImageRectWidth) / projectionWidth_);
+                    factor = (std::min)(factor, static_cast<double>(view.maxImageRectHeight) / projectionHeight_);
+                }
+                projectionWidth_ = static_cast<uint32_t>(projectionWidth_ * factor) & ~1u;
+                projectionHeight_ = static_cast<uint32_t>(projectionHeight_ * factor) & ~1u;
+                std::fprintf(stderr, "AXRB OpenXR: render scale %d%% requested, extent %ux%u\n", percent, projectionWidth_, projectionHeight_);
+            }
+        }
         if (!axrb::protocol::valid_render_extent(projectionWidth_, projectionHeight_)) {
             std::fprintf(stderr, "AXRB OpenXR: unsupported recommended eye extent %ux%u\n", projectionWidth_, projectionHeight_);
             return false;
